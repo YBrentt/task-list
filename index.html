@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Task List — a modern, fast, daily-use task manager." />
+    <meta name="theme-color" content="#2563EB" />
+    <title>Task List</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['"Plus Jakarta Sans"', '"Inter"', 'system-ui', 'sans-serif'],
+            },
+            colors: {
+              canvas:  '#F8FAFC',
+              primary: { DEFAULT: '#2563EB', dark: '#1D4ED8', light: '#DBEAFE', text: '#1E40AF' },
+              accent:  { DEFAULT: '#F97316', dark: '#EA580C', light: '#FFEDD5', text: '#C2410C' },
+            },
+            boxShadow: {
+              card:    '0 1px 3px 0 rgb(0 0 0/.06), 0 4px 16px -2px rgb(0 0 0/.08)',
+              'card-hover': '0 4px 24px -4px rgb(37 99 235/.18)',
+              'card-focus': '0 0 0 3px rgb(37 99 235/.25)',
+            },
+            borderRadius: { '2xl': '1rem', '3xl': '1.5rem' },
+          },
+        },
+      };
+    </script>
+
+    <!-- Google Fonts: Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+    <!-- Custom styles (animations, scrollbar, checkbox, focus ring) -->
+    <link rel="stylesheet" href="style.css" />
+  </head>
+
+  <body class="min-h-full bg-canvas font-sans text-slate-700 antialiased">
+
+    <!-- ══════════════════════════════════════════
+         SKIP LINK
+    ══════════════════════════════════════════ -->
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+
+    <!-- ══════════════════════════════════════════
+         ARIA LIVE REGION  (screen reader updates)
+    ══════════════════════════════════════════ -->
+    <div id="aria-announcer" role="status" aria-live="polite" aria-atomic="true" class="sr-only"></div>
+
+    <!-- ══════════════════════════════════════════
+         TOAST REGION
+    ══════════════════════════════════════════ -->
+    <div id="toast-region"
+         role="log"
+         aria-live="polite"
+         aria-label="Notifications"
+         class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 items-center pointer-events-none">
+    </div>
+
+    <!-- ══════════════════════════════════════════
+         CONFIRM DIALOG
+    ══════════════════════════════════════════ -->
+    <div id="confirm-backdrop"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="confirm-title"
+         aria-describedby="confirm-desc"
+         data-open="false"
+         class="dialog-backdrop fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+      <div class="dialog-panel bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6">
+        <h2 id="confirm-title" class="text-lg font-semibold text-slate-800 mb-1"></h2>
+        <p  id="confirm-desc"  class="text-sm text-slate-500 mb-6"></p>
+        <div class="flex gap-3 justify-end">
+          <button id="confirm-cancel"
+                  class="btn-ghost px-4 py-2 rounded-xl text-sm font-medium focus-ring">
+            Cancel
+          </button>
+          <button id="confirm-ok"
+                  class="px-4 py-2 rounded-xl text-sm font-semibold bg-red-500 hover:bg-red-600 active:bg-red-700 text-white focus-ring transition-colors duration-150">
+            Delete
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════
+         APP SHELL
+    ══════════════════════════════════════════ -->
+    <div class="min-h-screen flex flex-col">
+
+      <!-- ── Header ───────────────────────────── -->
+      <header class="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-slate-200/70 shadow-sm">
+        <div class="max-w-2xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+
+          <!-- Brand -->
+          <div class="flex items-center gap-2.5 select-none" aria-hidden="true">
+            <span class="flex items-center justify-center w-8 h-8 rounded-xl bg-primary text-white shadow-sm">
+              <!-- Checklist icon -->
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"
+                   class="w-4.5 h-4.5" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M4 7h2m0 0 2 2 4-4M6 7h8M4 12h2m0 0 2 2 4-4m-6 0h8M4 17h12"/>
+              </svg>
+            </span>
+            <span class="text-base sm:text-lg font-bold tracking-tight text-slate-800">Task List</span>
+          </div>
+
+          <!-- Right controls -->
+          <div class="flex items-center gap-1.5">
+
+            <!-- Dark-mode toggle -->
+            <button id="btn-theme"
+                    aria-label="Toggle dark mode"
+                    class="icon-btn focus-ring">
+              <!-- Sun (shown in dark mode) -->
+              <svg id="icon-sun" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"
+                   class="w-5 h-5 text-amber-400 hidden" aria-hidden="true">
+                <circle cx="10" cy="10" r="3.5"/>
+                <path stroke-linecap="round"
+                      d="M10 2v1.5M10 16.5V18M2 10h1.5M16.5 10H18M4.22 4.22l1.06 1.06M14.72 14.72l1.06 1.06M4.22 15.78l1.06-1.06M14.72 5.28l1.06-1.06"/>
+              </svg>
+              <!-- Moon (shown in light mode) -->
+              <svg id="icon-moon" viewBox="0 0 20 20" fill="currentColor"
+                   class="w-5 h-5 text-slate-500" aria-hidden="true">
+                <path fill-rule="evenodd" clip-rule="evenodd"
+                      d="M7.455 2.004a.75.75 0 0 1 .26.77 7 7 0 0 0 9.958 7.967.75.75 0 0 1 1.067.853A8.5 8.5 0 1 1 6.647 1.921a.75.75 0 0 1 .808.083Z"/>
+              </svg>
+            </button>
+
+            <!-- Clear completed (shown when ≥1 done) -->
+            <button id="btn-clear-completed"
+                    aria-label="Clear all completed tasks"
+                    title="Clear completed"
+                    class="icon-btn text-red-400 hover:text-red-600 hover:bg-red-50 hidden focus-ring">
+              <svg viewBox="0 0 20 20" fill="currentColor" class="w-4.5 h-4.5" aria-hidden="true">
+                <path fill-rule="evenodd" clip-rule="evenodd"
+                      d="M8.75 1A2.75 2.75 0 0 0 6 3.75v.443c-.795.077-1.584.176-2.365.298a.75.75 0 1 0 .23 1.482l.149-.022.841 10.518A2.75 2.75 0 0 0 7.596 19h4.807a2.75 2.75 0 0 0 2.742-2.53l.841-10.52.149.023a.75.75 0 0 0 .23-1.482A41.03 41.03 0 0 0 14 4.193V3.75A2.75 2.75 0 0 0 11.25 1h-2.5ZM10 4c.84 0 1.673.025 2.5.075V3.75c0-.69-.56-1.25-1.25-1.25h-2.5c-.69 0-1.25.56-1.25 1.25v.325C8.327 4.025 9.16 4 10 4ZM8.58 7.72a.75.75 0 0 0-1.5.06l.3 7.5a.75.75 0 1 0 1.5-.06l-.3-7.5Zm4.34.06a.75.75 0 1 0-1.5-.06l-.3 7.5a.75.75 0 1 0 1.5.06l.3-7.5Z"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- ── Main ─────────────────────────────── -->
+      <main id="main-content" class="flex-1 max-w-2xl mx-auto w-full px-4 sm:px-6 py-8 sm:py-12">
+
+        <!-- Progress bar -->
+        <div class="mb-7" aria-hidden="true">
+          <div class="flex justify-between mb-1.5">
+            <span class="text-xs font-medium text-slate-400">Progress</span>
+            <span id="progress-pct" class="text-xs font-bold text-primary">0%</span>
+          </div>
+          <div class="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
+            <div id="progress-bar"
+                 role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"
+                 aria-label="Task completion progress"
+                 class="h-full rounded-full bg-gradient-to-r from-primary to-primary-dark transition-all duration-500"
+                 style="width:0%"></div>
+          </div>
+        </div>
+
+        <!-- ══ Add Task ══ -->
+        <section aria-labelledby="add-task-heading">
+          <h2 id="add-task-heading" class="sr-only">Add a new task</h2>
+
+          <div class="card p-5 mb-6">
+            <form id="add-form" novalidate class="flex gap-2.5">
+              <label for="task-input" class="sr-only">Task description</label>
+              <input id="task-input"
+                     type="text"
+                     maxlength="200"
+                     autocomplete="off"
+                     spellcheck="true"
+                     placeholder="What needs to be done?"
+                     aria-required="true"
+                     data-testid="task-input"
+                     class="input-field flex-1" />
+              <button type="submit"
+                      id="btn-add"
+                      aria-label="Add task"
+                      class="btn-primary flex-shrink-0 flex items-center gap-1.5 px-4 py-2.5">
+                <!-- Plus icon -->
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5"
+                     class="w-4 h-4 flex-shrink-0" aria-hidden="true">
+                  <path stroke-linecap="round" d="M10 4v12M4 10h12"/>
+                </svg>
+                <span class="hidden sm:inline text-sm font-semibold">Add</span>
+              </button>
+            </form>
+
+            <!-- Character counter + hint -->
+            <div class="flex justify-between items-center mt-2.5 px-0.5">
+              <span class="text-[11px] text-slate-400 select-none">
+                Press <kbd class="kbd">Enter</kbd> to add quickly
+              </span>
+              <span id="char-count"
+                    aria-live="polite"
+                    aria-label="Character count"
+                    class="text-[11px] tabular-nums text-slate-400 select-none">
+                0 / 200
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <!-- ══ Filters + Search ══ -->
+        <section aria-label="Filter and search tasks" class="mb-5 flex flex-col sm:flex-row gap-3 items-start sm:items-center">
+
+          <!-- Filter tabs -->
+          <div role="tablist" aria-label="Filter tasks by status"
+               class="flex gap-1 p-1 rounded-xl bg-slate-100 flex-shrink-0">
+            <button role="tab" aria-selected="true"  data-filter="all"
+                    class="filter-tab" id="tab-all">
+              All (<span id="count-all">0</span>)
+            </button>
+            <button role="tab" aria-selected="false" data-filter="active"
+                    class="filter-tab" id="tab-active">
+              Active (<span id="count-active">0</span>)
+            </button>
+            <button role="tab" aria-selected="false" data-filter="completed"
+                    class="filter-tab" id="tab-completed">
+              Completed (<span id="count-completed">0</span>)
+            </button>
+          </div>
+
+          <!-- Search -->
+          <div class="relative flex-1 w-full sm:w-auto">
+            <label for="search-input" class="sr-only">Search tasks</label>
+            <span class="absolute inset-y-0 left-3 flex items-center pointer-events-none text-slate-400" aria-hidden="true">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" class="w-4 h-4">
+                <circle cx="8.5" cy="8.5" r="5"/>
+                <path stroke-linecap="round" d="M15 15l-3-3"/>
+              </svg>
+            </span>
+            <input id="search-input"
+                   type="search"
+                   placeholder="Search tasks…"
+                   autocomplete="off"
+                   class="input-field pl-9 w-full text-sm py-2" />
+          </div>
+        </section>
+
+        <!-- ══ Task List ══ -->
+        <section aria-labelledby="task-list-heading" aria-live="polite" aria-relevant="additions removals">
+          <h2 id="task-list-heading" class="sr-only">Your tasks</h2>
+
+          <ul id="task-list" class="flex flex-col gap-2.5 min-h-16" aria-label="Tasks"></ul>
+
+          <!-- Empty state (illustration + copy swapped by JS) -->
+          <div id="empty-state" class="hidden flex-col items-center justify-center py-20 text-center" aria-hidden="true">
+            <div id="empty-illustration" class="mb-6 w-28 h-28"></div>
+            <p id="empty-title"    class="text-base font-semibold text-slate-700 mb-1.5"></p>
+            <p id="empty-subtitle" class="text-sm text-slate-400 max-w-xs leading-relaxed"></p>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- ── Footer ───────────────────────────── -->
+      <footer class="border-t border-slate-200/60 py-5">
+        <p class="text-center text-xs text-slate-400 select-none">
+          Task List &mdash; your data lives only in this browser.
+        </p>
+      </footer>
+
+    </div><!-- /app shell -->
+
+    <!-- ══════════════════════════════════════════
+         TASK CARD TEMPLATE
+         Cloned by script.js — no inline event attrs
+    ══════════════════════════════════════════ -->
+    <template id="task-tpl">
+      <li class="task-card card group"
+          draggable="true"
+          aria-label="Task">
+        <div class="flex items-start gap-3 p-4">
+
+          <!-- Priority stripe -->
+          <span class="priority-stripe" aria-hidden="true"></span>
+
+          <!-- Custom checkbox -->
+          <label class="checkbox-wrap flex-shrink-0 mt-0.5 cursor-pointer" aria-label="Toggle task completion">
+            <input type="checkbox" class="task-checkbox sr-only" />
+            <span class="checkbox-box" aria-hidden="true">
+              <!-- Checkmark SVG -->
+              <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.5"
+                   class="check-icon w-3 h-3" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2 6l3 3 5-5"/>
+              </svg>
+            </span>
+          </label>
+
+          <!-- Content -->
+          <div class="flex-1 min-w-0">
+            <!-- The task-label span holds textContent only — never innerHTML from user input -->
+            <span class="task-label block text-sm font-medium leading-snug break-words cursor-text
+                         select-none transition-all duration-200"
+                  title="Double-click to edit"></span>
+            <div class="task-meta flex flex-wrap gap-1.5 mt-1.5"></div>
+          </div>
+
+          <!-- Action buttons (hover-reveal) -->
+          <div class="flex-shrink-0 flex items-center gap-0.5
+                      opacity-0 group-hover:opacity-100 group-focus-within:opacity-100
+                      transition-opacity duration-150">
+            <button class="btn-edit action-btn focus-ring" aria-label="Edit task">
+              <!-- Pencil -->
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"
+                   class="w-3.5 h-3.5" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M13.586 3.586a2 2 0 1 1 2.828 2.828L7.5 15.328l-3.5.672.672-3.5 8.914-8.914Z"/>
+              </svg>
+            </button>
+            <button class="btn-delete action-btn focus-ring" aria-label="Delete task">
+              <!-- Trash -->
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"
+                   class="w-3.5 h-3.5" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M6 7h8M9 7V4h2v3M5 7l.9 9.1A1 1 0 0 0 6.9 17h6.2a1 1 0 0 0 1-.9L15 7"/>
+              </svg>
+            </button>
+          </div>
+
+        </div>
+      </li>
+    </template>
+
+    <!-- Application logic -->
+    <script src="script.js"></script>
+  </body>
+</html>
