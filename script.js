@@ -24,7 +24,7 @@
 
   /* ═══════════════════════════════════════════════════════════════
      2. STATE  (single source of truth)
-     Task shape: { id, text, done, createdAt, order }
+     Task shape: { id, text, done, due, createdAt, order }
   ═══════════════════════════════════════════════════════════════ */
 
   const state = {
@@ -68,6 +68,7 @@
   const dom = {
     addForm:          $('#add-form'),
     taskInput:        $('#task-input'),
+    dueInput:         $('#due-input'),
     btnAdd:           $('#btn-add'),
     charCount:        $('#char-count'),
     taskList:         $('#task-list'),
@@ -281,7 +282,68 @@
   };
 
   /* ═══════════════════════════════════════════════════════════════
-     11. TASK CARD BUILDER
+     11. DUE DATE BADGE HELPER
+  ═══════════════════════════════════════════════════════════════ */
+
+  /**
+   * Given a due date string (YYYY-MM-DD), return { label, cls } for the badge.
+   * Returns null when no due date is set.
+   * All strings here are authored constants — never user data.
+   */
+  const dueBadge = (due) => {
+    if (!due) return null;
+
+    // Compare against local midnight so "today" is consistent regardless of time
+    const today   = new Date(); today.setHours(0, 0, 0, 0);
+    const dueDate = new Date(due + 'T00:00:00');
+    const diffDays = Math.round((dueDate - today) / 86_400_000);
+
+    if (diffDays < 0) {
+      return { label: `Overdue · ${Math.abs(diffDays)}d`, cls: 'due-badge due-overdue' };
+    }
+    if (diffDays === 0) return { label: 'Due today',     cls: 'due-badge due-today'    };
+    if (diffDays === 1) return { label: 'Due tomorrow',  cls: 'due-badge due-soon'     };
+    if (diffDays <= 7)  return { label: `Due in ${diffDays}d`, cls: 'due-badge due-soon' };
+    return {
+      label: `Due ${dueDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`,
+      cls: 'due-badge due-future',
+    };
+  };
+
+  /** Render (or remove) the due badge inside a .task-meta container. */
+  const syncDueBadge = (meta, task) => {
+    // Remove any existing due badge first
+    const existing = meta.querySelector('.due-badge');
+    if (existing) existing.remove();
+
+    const badge = dueBadge(task.due);
+    if (!badge) return;
+
+    // Build the badge element using textContent — no innerHTML
+    const span = document.createElement('span');
+    span.className = badge.cls;
+
+    // Calendar icon SVG (authored constant)
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('viewBox', '0 0 16 16');
+    icon.setAttribute('fill', 'currentColor');
+    icon.setAttribute('class', 'w-3 h-3 flex-shrink-0');
+    icon.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('fill-rule', 'evenodd');
+    path.setAttribute('clip-rule', 'evenodd');
+    path.setAttribute('d', 'M4 1.75a.75.75 0 0 1 1.5 0V3h5V1.75a.75.75 0 0 1 1.5 0V3A2.25 2.25 0 0 1 14.25 5.25v7.5A2.25 2.25 0 0 1 12 15H4A2.25 2.25 0 0 1 1.75 12.75v-7.5A2.25 2.25 0 0 1 4 3V1.75ZM3.25 7.5A.75.75 0 0 1 4 6.75h8a.75.75 0 0 1 0 1.5H4A.75.75 0 0 1 3.25 7.5Z');
+    icon.appendChild(path);
+    span.appendChild(icon);
+
+    const text = document.createTextNode(badge.label);
+    span.appendChild(text);
+
+    meta.appendChild(span);
+  };
+
+  /* ═══════════════════════════════════════════════════════════════
+     12. TASK CARD BUILDER
      !! SECURITY: user text is set ONLY via .textContent — never .innerHTML !!
   ═══════════════════════════════════════════════════════════════ */
 
@@ -306,6 +368,10 @@
     const label = li.querySelector('.task-label');
     label.textContent = task.text;
     if (task.done) label.classList.add('is-done');
+
+    // Due date badge
+    const meta = li.querySelector('.task-meta');
+    syncDueBadge(meta, task);
 
     // Accessible li label (textContent — safe)
     li.setAttribute('aria-label', `Task: ${task.text}${task.done ? ' (completed)' : ''}`);
@@ -396,6 +462,10 @@
 
         const stripe = li.querySelector('.priority-stripe');
         if (stripe) stripe.dataset.p = task.priority ?? 'none';
+
+        // Sync due badge on existing card
+        const meta = li.querySelector('.task-meta');
+        syncDueBadge(meta, task);
       } else {
         li = buildTaskCard(task);
       }
@@ -573,6 +643,7 @@
       text,                      // already trimmed — stored as plain text
       done:      false,
       priority:  'none',
+      due:       dom.dueInput.value || null,  // 'YYYY-MM-DD' or null
       createdAt: Date.now(),
       order:     maxOrder + 1,
     };
@@ -582,6 +653,7 @@
 
     // Reset form
     dom.taskInput.value  = '';
+    dom.dueInput.value   = '';
     dom.charCount.textContent = '0 / 200';
     dom.taskInput.focus();
 

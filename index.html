@@ -182,10 +182,15 @@
                      aria-required="true"
                      data-testid="task-input"
                      class="input-field flex-1" />
+              <label for="due-input" class="sr-only">Due date (optional)</label>
+              <input id="due-input"
+                     type="date"
+                     aria-label="Due date (optional)"
+                     class="input-field w-auto text-sm text-slate-500 cursor-pointer flex-shrink-0" />
               <button type="submit"
-                      id="btn-add"
-                      aria-label="Add task"
-                      class="btn-primary flex-shrink-0 flex items-center gap-1.5 px-4 py-2.5">
+                       id="btn-add"
+                       aria-label="Add task"
+                       class="btn-primary flex-shrink-0 flex items-center gap-1.5 px-4 py-2.5">
                 <!-- Plus icon -->
                 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5"
                      class="w-4 h-4 flex-shrink-0" aria-hidden="true">

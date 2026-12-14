@@ -324,7 +324,65 @@ body {
 }
 
 /* ─────────────────────────────────────────────────────
-   13. KBD ELEMENT (keyboard hint)
+   13. DUE DATE BADGES
+───────────────────────────────────────────────────── */
+
+/* Base badge — shared layout */
+.due-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  transition: opacity var(--duration-fast);
+}
+
+/* Overdue — red */
+.due-overdue {
+  background: #FEE2E2;
+  color: #B91C1C;
+}
+.dark .due-overdue {
+  background: rgb(127 29 29 / .4);
+  color: #FCA5A5;
+}
+
+/* Due today — amber */
+.due-today {
+  background: #FEF3C7;
+  color: #92400E;
+}
+.dark .due-today {
+  background: rgb(120 53 15 / .4);
+  color: #FCD34D;
+}
+
+/* Due tomorrow / within 7 days — sky */
+.due-soon {
+  background: #E0F2FE;
+  color: #0369A1;
+}
+.dark .due-soon {
+  background: rgb(7 89 133 / .35);
+  color: #7DD3FC;
+}
+
+/* Due in 8+ days — muted slate */
+.due-future {
+  background: #F1F5F9;
+  color: #475569;
+}
+.dark .due-future {
+  background: #1E293B;
+  color: #94A3B8;
+}
+
+/* ─────────────────────────────────────────────────────
+   14. KBD ELEMENT (keyboard hint)
 ───────────────────────────────────────────────────── */
 .kbd {
   display: inline-block;
