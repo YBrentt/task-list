@@ -312,6 +312,7 @@ body {
   white-space: nowrap;
 }
 .filter-tab:hover { color: #334155; }
+.dark .filter-tab:hover { color: #E2E8F0; }
 .filter-tab[aria-selected="true"] {
   background: #fff;
   color: var(--primary);
@@ -394,6 +395,11 @@ body {
   color: #64748B;
   background: #F8FAFC;
   line-height: 1.6;
+}
+.dark .kbd {
+  border-color: #475569;
+  color: #94A3B8;
+  background: #1E293B;
 }
 
 /* ─────────────────────────────────────────────────────

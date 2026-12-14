@@ -51,7 +51,8 @@
   const load = () => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      state.tasks = raw ? JSON.parse(raw) : [];
+      const parsed = raw ? JSON.parse(raw) : [];
+      state.tasks = Array.isArray(parsed) ? parsed : [];
     } catch {
       state.tasks = [];
     }
@@ -140,20 +141,28 @@
   ═══════════════════════════════════════════════════════════════ */
 
   let _confirmResolve = null;
+  let _confirmPrevFocus = null;
 
   /** Open the confirm dialog with custom title/desc. Returns a Promise<boolean>. */
   const openConfirm = (title, desc) => new Promise((resolve) => {
+    _confirmPrevFocus = document.activeElement;
     _confirmResolve = resolve;
     dom.confirmTitle.textContent = title; // XSS-safe
     dom.confirmDesc.textContent  = desc;  // XSS-safe
     dom.confirmBackdrop.classList.remove('hidden');
     dom.confirmBackdrop.classList.add('flex');
+    dom.confirmBackdrop.dataset.open = 'true';
     dom.confirmOk.focus();
   });
 
   const closeConfirm = (result) => {
     dom.confirmBackdrop.classList.add('hidden');
     dom.confirmBackdrop.classList.remove('flex');
+    dom.confirmBackdrop.dataset.open = 'false';
+    if (_confirmPrevFocus && typeof _confirmPrevFocus.focus === 'function') {
+      _confirmPrevFocus.focus();
+    }
+    _confirmPrevFocus = null;
     if (_confirmResolve) { _confirmResolve(result); _confirmResolve = null; }
   };
 
@@ -161,6 +170,19 @@
   dom.confirmOk.addEventListener('click',     () => closeConfirm(true));
   dom.confirmBackdrop.addEventListener('click', (e) => {
     if (e.target === dom.confirmBackdrop) closeConfirm(false);
+  });
+  dom.confirmBackdrop.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const focusables = [dom.confirmCancel, dom.confirmOk];
+    const first = focusables[0];
+    const last  = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
   });
 
   /* ═══════════════════════════════════════════════════════════════
@@ -378,6 +400,9 @@
 
     // Entrance animation (only on newly inserted cards)
     li.classList.add('anim-task-enter');
+    li.addEventListener('animationend', () => {
+      li.classList.remove('anim-task-enter');
+    }, { once: true });
 
     return li;
   };
@@ -418,6 +443,7 @@
       dom.emptyState.classList.remove('hidden');
       dom.emptyState.classList.add('flex');
       dom.emptyState.classList.remove('anim-empty');
+      dom.emptyState.setAttribute('aria-hidden', 'false');
 
       if (state.search) {
         setEmptyState('search', `No tasks match "${state.search}".`);
@@ -433,16 +459,22 @@
 
     dom.emptyState.classList.add('hidden');
     dom.emptyState.classList.remove('flex');
+    dom.emptyState.setAttribute('aria-hidden', 'true');
 
     // ── Diff-patch task list ──────────────────────────
-    // Re-use existing <li> nodes to preserve animations; only create new ones.
-    const existingMap = new Map(
-      $$('li[data-id]', dom.taskList).map(el => [el.dataset.id, el])
-    );
+    // Re-use existing <li> nodes in-place to preserve focus and avoid replaying animations.
+    const visibleIds = new Set(visible.map(t => t.id));
+    const existingMap = new Map();
 
-    const fragment = document.createDocumentFragment();
+    $$('li[data-id]', dom.taskList).forEach(el => {
+      if (!visibleIds.has(el.dataset.id)) {
+        el.remove();
+      } else {
+        existingMap.set(el.dataset.id, el);
+      }
+    });
 
-    visible.forEach(task => {
+    visible.forEach((task, index) => {
       let li = existingMap.get(task.id);
 
       if (li) {
@@ -470,11 +502,11 @@
         li = buildTaskCard(task);
       }
 
-      fragment.appendChild(li);
+      const currentAtIdx = dom.taskList.children[index];
+      if (currentAtIdx !== li) {
+        dom.taskList.insertBefore(li, currentAtIdx || null);
+      }
     });
-
-    dom.taskList.innerHTML = '';
-    dom.taskList.appendChild(fragment);
   };
 
   /* ═══════════════════════════════════════════════════════════════
@@ -589,17 +621,19 @@
       );
       if (!confirmed) return;
 
-      // Animate exit, then remove from state after animation completes
+      // Remove from state immediately so concurrent renders cannot cancel deletion
+      const idx = state.tasks.findIndex(t => t.id === task.id);
+      if (idx !== -1) state.tasks.splice(idx, 1);
+      save();
+      announce(`Deleted task: ${task.text}`);
+      showToast('Task deleted.', 'warning');
+
+      // Animate exit, then re-sync DOM after animation completes
       li.classList.add('anim-task-exit');
       li.style.pointerEvents = 'none';
 
       li.addEventListener('animationend', () => {
-        const idx = state.tasks.findIndex(t => t.id === task.id);
-        if (idx !== -1) state.tasks.splice(idx, 1);
-        save();
         render();
-        announce(`Deleted task: ${task.text}`);
-        showToast('Task deleted.', 'warning');
       }, { once: true });
     }
   });
@@ -753,14 +787,17 @@
     const target = e.target.closest('li[data-id]');
     if (!target || !_dragSrcId || target.dataset.id === _dragSrcId) return;
 
-    const srcIdx = state.tasks.findIndex(t => t.id === _dragSrcId);
-    const tgtIdx = state.tasks.findIndex(t => t.id === target.dataset.id);
+    // Reorder in the same descending order used by getVisible()
+    const ordered = [...state.tasks].sort((a, b) => b.order - a.order);
+    const srcIdx = ordered.findIndex(t => t.id === _dragSrcId);
+    const tgtIdx = ordered.findIndex(t => t.id === target.dataset.id);
     if (srcIdx === -1 || tgtIdx === -1) return;
 
-    const [moved] = state.tasks.splice(srcIdx, 1);
-    state.tasks.splice(tgtIdx, 0, moved);
-    // Re-assign order values to preserve new sequence
-    state.tasks.forEach((t, i) => { t.order = i; });
+    const [moved] = ordered.splice(srcIdx, 1);
+    ordered.splice(tgtIdx, 0, moved);
+    // Re-assign descending order values to preserve new sequence
+    ordered.forEach((t, i) => { t.order = ordered.length - 1 - i; });
+    state.tasks = ordered;
 
     save();
     render();
