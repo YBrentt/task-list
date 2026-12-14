@@ -1,0 +1,270 @@
+{
+  "name": "Todolist Q&A Chatbot",
+  "description": "Flow chatbot tanya-jawab untuk membaca dan menjawab pertanyaan berdasarkan daftar task dari aplikasi web Todolist.",
+  "data": {
+    "nodes": [
+      {
+        "id": "ChatInput-t101",
+        "type": "genericNode",
+        "position": {
+          "x": 100,
+          "y": 240
+        },
+        "data": {
+          "type": "ChatInput",
+          "id": "ChatInput-t101",
+          "node": {
+            "display_name": "Chat Input",
+            "description": "Menerima daftar task dan pertanyaan user dari web Todolist.",
+            "base_classes": ["Message"],
+            "template": {
+              "input_value": {
+                "type": "str",
+                "value": "",
+                "display_name": "Text",
+                "input_types": ["Message"]
+              },
+              "sender": {
+                "type": "str",
+                "value": "User",
+                "display_name": "Sender Type"
+              },
+              "sender_name": {
+                "type": "str",
+                "value": "User",
+                "display_name": "Sender Name"
+              },
+              "session_id": {
+                "type": "str",
+                "value": "",
+                "display_name": "Session ID"
+              },
+              "should_store_message": {
+                "type": "bool",
+                "value": true,
+                "display_name": "Store Messages"
+              }
+            },
+            "outputs": [
+              {
+                "types": ["Message"],
+                "selected": "Message",
+                "name": "message",
+                "display_name": "Message",
+                "method": "message_response"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "Prompt-t102",
+        "type": "genericNode",
+        "position": {
+          "x": 460,
+          "y": 240
+        },
+        "data": {
+          "type": "Prompt",
+          "id": "Prompt-t102",
+          "node": {
+            "display_name": "Prompt Template",
+            "description": "Menyusun instruksi sistem agar AI menjawab pertanyaan berdasarkan daftar task.",
+            "base_classes": ["Message"],
+            "template": {
+              "template": {
+                "type": "prompt",
+                "value": "Kamu adalah asisten Task List yang cerdas, ringkas, dan ramah.\nJawab pertanyaan pengguna HANYA berdasarkan data daftar task di bawah ini.\nJika tidak ada task yang cocok atau daftar kosong, sampaikan dengan jelas.\n\n{user_input}",
+                "display_name": "Template"
+              },
+              "user_input": {
+                "type": "str",
+                "value": "",
+                "display_name": "user_input",
+                "input_types": ["Message", "Text"]
+              }
+            },
+            "outputs": [
+              {
+                "types": ["Message"],
+                "selected": "Message",
+                "name": "prompt",
+                "display_name": "Prompt Message",
+                "method": "build_prompt"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "LanguageModelComponent-t103",
+        "type": "genericNode",
+        "position": {
+          "x": 820,
+          "y": 240
+        },
+        "data": {
+          "type": "LanguageModelComponent",
+          "id": "LanguageModelComponent-t103",
+          "node": {
+            "display_name": "Language Model",
+            "description": "Memproses prompt dan menghasilkan jawaban AI.",
+            "base_classes": ["Message"],
+            "template": {
+              "provider": {
+                "type": "str",
+                "value": "Google Generative AI",
+                "display_name": "Model Provider"
+              },
+              "model_name": {
+                "type": "str",
+                "value": "gemini-2.5-flash",
+                "display_name": "Model Name"
+              },
+              "api_key": {
+                "type": "str",
+                "value": "",
+                "password": true,
+                "display_name": "API Key"
+              },
+              "input_value": {
+                "type": "str",
+                "value": "",
+                "display_name": "Input",
+                "input_types": ["Message"]
+              },
+              "temperature": {
+                "type": "float",
+                "value": 0.2,
+                "display_name": "Temperature"
+              }
+            },
+            "outputs": [
+              {
+                "types": ["Message"],
+                "selected": "Message",
+                "name": "text_output",
+                "display_name": "Model Response",
+                "method": "text_response"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "ChatOutput-t104",
+        "type": "genericNode",
+        "position": {
+          "x": 1180,
+          "y": 240
+        },
+        "data": {
+          "type": "ChatOutput",
+          "id": "ChatOutput-t104",
+          "node": {
+            "display_name": "Chat Output",
+            "description": "Mengirim jawaban AI kembali ke web Todolist.",
+            "base_classes": ["Message"],
+            "template": {
+              "input_value": {
+                "type": "str",
+                "value": "",
+                "display_name": "Text",
+                "input_types": ["Message", "Data"]
+              },
+              "sender": {
+                "type": "str",
+                "value": "Machine",
+                "display_name": "Sender Type"
+              },
+              "sender_name": {
+                "type": "str",
+                "value": "AI",
+                "display_name": "Sender Name"
+              }
+            },
+            "outputs": [
+              {
+                "types": ["Message"],
+                "selected": "Message",
+                "name": "message",
+                "display_name": "Message",
+                "method": "message_response"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "edge-chat-to-prompt",
+        "source": "ChatInput-t101",
+        "target": "Prompt-t102",
+        "sourceHandle": "{œdataTypeœ:œChatInputœ,œidœ:œChatInput-t101œ,œnameœ:œmessageœ,œoutput_typesœ:[œMessageœ]}",
+        "targetHandle": "{œfieldNameœ:œuser_inputœ,œidœ:œPrompt-t102œ,œinputTypesœ:[œMessageœ,œTextœ],œtypeœ:œstrœ}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ChatInput",
+            "id": "ChatInput-t101",
+            "name": "message",
+            "output_types": ["Message"]
+          },
+          "targetHandle": {
+            "fieldName": "user_input",
+            "id": "Prompt-t102",
+            "inputTypes": ["Message", "Text"],
+            "type": "str"
+          }
+        }
+      },
+      {
+        "id": "edge-prompt-to-llm",
+        "source": "Prompt-t102",
+        "target": "LanguageModelComponent-t103",
+        "sourceHandle": "{œdataTypeœ:œPromptœ,œidœ:œPrompt-t102œ,œnameœ:œpromptœ,œoutput_typesœ:[œMessageœ]}",
+        "targetHandle": "{œfieldNameœ:œinput_valueœ,œidœ:œLanguageModelComponent-t103œ,œinputTypesœ:[œMessageœ],œtypeœ:œstrœ}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "Prompt",
+            "id": "Prompt-t102",
+            "name": "prompt",
+            "output_types": ["Message"]
+          },
+          "targetHandle": {
+            "fieldName": "input_value",
+            "id": "LanguageModelComponent-t103",
+            "inputTypes": ["Message"],
+            "type": "str"
+          }
+        }
+      },
+      {
+        "id": "edge-llm-to-output",
+        "source": "LanguageModelComponent-t103",
+        "target": "ChatOutput-t104",
+        "sourceHandle": "{œdataTypeœ:œLanguageModelComponentœ,œidœ:œLanguageModelComponent-t103œ,œnameœ:œtext_outputœ,œoutput_typesœ:[œMessageœ]}",
+        "targetHandle": "{œfieldNameœ:œinput_valueœ,œidœ:œChatOutput-t104œ,œinputTypesœ:[œMessageœ,œDataœ],œtypeœ:œstrœ}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "LanguageModelComponent",
+            "id": "LanguageModelComponent-t103",
+            "name": "text_output",
+            "output_types": ["Message"]
+          },
+          "targetHandle": {
+            "fieldName": "input_value",
+            "id": "ChatOutput-t104",
+            "inputTypes": ["Message", "Data"],
+            "type": "str"
+          }
+        }
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 0.8
+    }
+  }
+}

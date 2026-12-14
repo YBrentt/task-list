@@ -474,3 +474,51 @@ body {
 .anim-toast-in    { animation: toast-in    .2s  ease-out both; }
 .anim-toast-out   { animation: toast-out   .18s ease-in  both; }
 .anim-empty       { animation: fade-in     .3s  ease-out both; }
+
+/* ─────────────────────────────────────────────────────
+   16. AI CHATBOT PANEL (Langflow)
+───────────────────────────────────────────────────── */
+.chat-panel {
+  animation: dialog-enter var(--duration-base) ease-out both;
+}
+
+.chat-msg {
+  padding: .625rem .875rem;
+  border-radius: .875rem;
+  font-size: .8125rem;
+  line-height: 1.5;
+  max-width: 88%;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.chat-msg-user {
+  margin-left: auto;
+  background: var(--primary);
+  color: #fff;
+  border-bottom-right-radius: .25rem;
+}
+
+.chat-msg-bot {
+  margin-right: auto;
+  background: #F1F5F9;
+  color: #1E293B;
+  border-bottom-left-radius: .25rem;
+}
+.dark .chat-msg-bot {
+  background: #1E293B;
+  color: #E2E8F0;
+}
+
+.chat-msg-error {
+  margin-right: auto;
+  background: #FEF2F2;
+  color: #B91C1C;
+  border: 1px solid #FECACA;
+  border-bottom-left-radius: .25rem;
+}
+.dark .chat-msg-error {
+  background: rgb(127 29 29 / .3);
+  color: #FCA5A5;
+  border-color: rgb(185 28 28 / .4);
+}

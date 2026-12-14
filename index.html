@@ -115,6 +115,20 @@
           <!-- Right controls -->
           <div class="flex items-center gap-1.5">
 
+            <!-- AI Assistant toggle -->
+            <button id="btn-chat-toggle"
+                    aria-label="Toggle AI Task Assistant"
+                    aria-expanded="false"
+                    aria-controls="chat-panel"
+                    title="AI Task Assistant (Langflow)"
+                    class="icon-btn text-primary dark:text-blue-400 focus-ring">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"
+                   class="w-5 h-5" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M3 5.5A2.5 2.5 0 0 1 5.5 3h9A2.5 2.5 0 0 1 17 5.5v6A2.5 2.5 0 0 1 14.5 14H8l-4 3v-3H5.5A2.5 2.5 0 0 1 3 11.5v-6Z"/>
+              </svg>
+            </button>
+
             <!-- Dark-mode toggle -->
             <button id="btn-theme"
                     aria-label="Toggle dark mode"
@@ -276,6 +290,93 @@
       </footer>
 
     </div><!-- /app shell -->
+
+    <!-- ══════════════════════════════════════════
+         AI CHATBOT PANEL (Langflow)
+    ══════════════════════════════════════════ -->
+    <aside id="chat-panel"
+           aria-label="AI Task Assistant"
+           aria-hidden="true"
+           class="chat-panel hidden fixed bottom-4 right-4 z-40 w-[calc(100vw-2rem)] sm:w-96 max-h-[80vh] flex-col rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden">
+
+      <!-- Chat Header -->
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true"></span>
+          <h2 class="text-sm font-semibold text-slate-800 dark:text-slate-100">Task Assistant</h2>
+        </div>
+        <div class="flex items-center gap-1">
+          <button id="btn-chat-settings"
+                  type="button"
+                  aria-label="Langflow settings"
+                  aria-expanded="false"
+                  title="Langflow settings"
+                  class="icon-btn text-slate-500 dark:text-slate-400 focus-ring">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" class="w-4 h-4" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/>
+              <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M16.2 12.2a1.3 1.3 0 0 0 .26 1.43l.05.05a1.58 1.58 0 1 1-2.23 2.23l-.05-.05a1.3 1.3 0 0 0-1.43-.26 1.3 1.3 0 0 0-.79 1.19v.14a1.58 1.58 0 1 1-3.16 0v-.07a1.3 1.3 0 0 0-.85-1.19 1.3 1.3 0 0 0-1.43.26l-.05.05a1.58 1.58 0 1 1-2.23-2.23l.05-.05a1.3 1.3 0 0 0 .26-1.43 1.3 1.3 0 0 0-1.19-.79H3.58a1.58 1.58 0 1 1 0-3.16h.07a1.3 1.3 0 0 0 1.19-.85 1.3 1.3 0 0 0-.26-1.43l-.05-.05a1.58 1.58 0 1 1 2.23-2.23l.05.05a1.3 1.3 0 0 0 1.43.26h.06a1.3 1.3 0 0 0 .79-1.19V3.58a1.58 1.58 0 1 1 3.16 0v.07a1.3 1.3 0 0 0 .79 1.19 1.3 1.3 0 0 0 1.43-.26l.05-.05a1.58 1.58 0 1 1 2.23 2.23l-.05.05a1.3 1.3 0 0 0-.26 1.43v.06a1.3 1.3 0 0 0 1.19.79h.14a1.58 1.58 0 1 1 0 3.16h-.07a1.3 1.3 0 0 0-1.19.79Z"/>
+            </svg>
+          </button>
+          <button id="btn-chat-close"
+                  type="button"
+                  aria-label="Close AI Task Assistant"
+                  class="icon-btn text-slate-500 dark:text-slate-400 focus-ring">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" class="w-4 h-4" aria-hidden="true">
+              <path stroke-linecap="round" d="M5 5l10 10M15 5L5 15"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Langflow Settings Drawer -->
+      <div id="chat-settings" class="hidden px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 space-y-2.5 text-xs">
+        <div>
+          <label for="lf-url" class="block font-medium text-slate-600 dark:text-slate-300 mb-1">Langflow URL</label>
+          <input id="lf-url" type="url" placeholder="http://localhost:7860" class="input-field py-1.5 px-2.5 text-xs" />
+        </div>
+        <div>
+          <label for="lf-flow-id" class="block font-medium text-slate-600 dark:text-slate-300 mb-1">Flow ID</label>
+          <input id="lf-flow-id" type="text" placeholder="Contoh: 7ba3895a-29dd-4024-..." class="input-field py-1.5 px-2.5 text-xs" />
+        </div>
+        <div>
+          <label for="lf-api-key" class="block font-medium text-slate-600 dark:text-slate-300 mb-1">API Key (opsional)</label>
+          <input id="lf-api-key" type="password" placeholder="Kosongkan jika tidak pakai auth" class="input-field py-1.5 px-2.5 text-xs" />
+        </div>
+        <button id="btn-lf-save" type="button" class="btn-primary w-full justify-center py-1.5 text-xs">
+          Simpan Pengaturan
+        </button>
+      </div>
+
+      <!-- Chat Messages -->
+      <div id="chat-messages"
+           role="log"
+           aria-live="polite"
+           class="flex-1 overflow-y-auto p-4 space-y-3 min-h-[14rem] max-h-[22rem]">
+        <div class="chat-msg chat-msg-bot">
+          Halo! Tanyakan apa saja tentang daftar task Anda (misal: <em>"Tugas apa yang jatuh tempo hari ini?"</em> atau <em>"Ringkas tugas yang belum selesai"</em>).
+        </div>
+      </div>
+
+      <!-- Chat Input Form -->
+      <form id="chat-form" class="flex gap-2 p-3 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+        <label for="chat-input" class="sr-only">Tanya tentang daftar task</label>
+        <input id="chat-input"
+               type="text"
+               autocomplete="off"
+               placeholder="Tanya soal daftar task..."
+               class="input-field flex-1 py-2 px-3 text-sm" />
+        <button id="btn-chat-send"
+                type="submit"
+                aria-label="Kirim pertanyaan"
+                class="btn-primary px-3.5 py-2 flex-shrink-0">
+          <svg viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4" aria-hidden="true">
+            <path d="M3.105 2.288a.75.75 0 0 0-.826.95l1.414 4.926A1.5 1.5 0 0 0 5.135 9.25h6.115a.75.75 0 0 1 0 1.5H5.135a1.5 1.5 0 0 0-1.442 1.086l-1.414 4.926a.75.75 0 0 0 .826.95 28.897 28.897 0 0 0 15.293-7.154.75.75 0 0 0 0-1.115A28.897 28.897 0 0 0 3.105 2.289Z"/>
+          </svg>
+        </button>
+      </form>
+    </aside>
 
     <!-- ══════════════════════════════════════════
          TASK CARD TEMPLATE

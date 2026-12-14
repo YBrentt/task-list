@@ -37,7 +37,27 @@
      3. PERSISTENCE  (localStorage with error resilience)
   ═══════════════════════════════════════════════════════════════ */
 
-  /** Persist tasks to localStorage. Shows toast on QuotaExceededError. */
+  let _astraEnabled = false;
+
+  /** Sync tasks to backend Astra DB proxy (best-effort, non-blocking). */
+  const syncAstra = async () => {
+    if (!window.location.protocol.startsWith('http')) return;
+    try {
+      const res = await fetch('/api/tasks/sync', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tasks: state.tasks }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (data.error) showToast(`⚠️ Astra DB sync gagal: ${data.error}`, 'warning');
+      }
+    } catch {
+      // Backend server not running — localStorage still holds the data
+    }
+  };
+
+  /** Persist tasks to localStorage + Astra DB (if configured). */
   const save = () => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state.tasks));
@@ -45,6 +65,7 @@
       // QuotaExceededError or private-browsing restriction
       showToast('⚠️ Could not save — storage full or unavailable.', 'error');
     }
+    if (_astraEnabled) syncAstra();
   };
 
   /** Load tasks from localStorage. Silently resets on corrupt data. */
@@ -55,6 +76,29 @@
       state.tasks = Array.isArray(parsed) ? parsed : [];
     } catch {
       state.tasks = [];
+    }
+  };
+
+  /** Hydrate from server.js (Astra DB / local cache) if running via HTTP. */
+  const loadFromAstra = async () => {
+    if (!window.location.protocol.startsWith('http')) return;
+    try {
+      const res = await fetch('/api/tasks');
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data.ok) return;
+
+      _astraEnabled = true;
+      if (Array.isArray(data.tasks) && data.tasks.length > 0) {
+        state.tasks = data.tasks;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.tasks)); } catch { /* ignore */ }
+        render();
+      } else if (state.tasks.length > 0) {
+        // Migrate existing localStorage tasks to server/Astra DB on first connect
+        syncAstra();
+      }
+    } catch {
+      // Running as static file or without server.js — continue with localStorage
     }
   };
 
@@ -95,6 +139,19 @@
     toastRegion:      $('#toast-region'),
     ariaAnnouncer:    $('#aria-announcer'),
     taskTemplate:     $('#task-tpl'),
+    btnChatToggle:    $('#btn-chat-toggle'),
+    chatPanel:        $('#chat-panel'),
+    btnChatClose:     $('#btn-chat-close'),
+    btnChatSettings:  $('#btn-chat-settings'),
+    chatSettings:     $('#chat-settings'),
+    lfUrl:            $('#lf-url'),
+    lfFlowId:         $('#lf-flow-id'),
+    lfApiKey:         $('#lf-api-key'),
+    btnLfSave:        $('#btn-lf-save'),
+    chatMessages:     $('#chat-messages'),
+    chatForm:         $('#chat-form'),
+    chatInput:        $('#chat-input'),
+    btnChatSend:      $('#btn-chat-send'),
   };
 
   /* ═══════════════════════════════════════════════════════════════
@@ -824,11 +881,195 @@
   });
 
   /* ═══════════════════════════════════════════════════════════════
-     22. INIT
+     22. LANGFLOW AI CHATBOT (Q&A over state.tasks)
+  ═══════════════════════════════════════════════════════════════ */
+
+  const LANGFLOW_CFG_KEY = 'tasklist_langflow_cfg';
+
+  const loadLangflowCfg = () => {
+    const defaults = { url: 'http://localhost:7860', flowId: '', apiKey: '' };
+    try {
+      const raw = localStorage.getItem(LANGFLOW_CFG_KEY);
+      if (!raw) return defaults;
+      const parsed = JSON.parse(raw);
+      return {
+        url:    (parsed.url || defaults.url).replace(/\/+$/, ''),
+        flowId: parsed.flowId || '',
+        apiKey: parsed.apiKey || '',
+      };
+    } catch {
+      return defaults;
+    }
+  };
+
+  let langflowCfg = loadLangflowCfg();
+  dom.lfUrl.value    = langflowCfg.url;
+  dom.lfFlowId.value = langflowCfg.flowId;
+  dom.lfApiKey.value = langflowCfg.apiKey;
+
+  const toggleChatPanel = (open) => {
+    const isOpen = open ?? dom.chatPanel.classList.contains('hidden');
+    dom.chatPanel.classList.toggle('hidden', !isOpen);
+    dom.chatPanel.classList.toggle('flex', isOpen);
+    dom.chatPanel.setAttribute('aria-hidden', String(!isOpen));
+    dom.btnChatToggle.setAttribute('aria-expanded', String(isOpen));
+    if (isOpen) {
+      if (!langflowCfg.flowId) {
+        dom.chatSettings.classList.remove('hidden');
+        dom.btnChatSettings.setAttribute('aria-expanded', 'true');
+        dom.lfFlowId.focus();
+      } else {
+        dom.chatInput.focus();
+      }
+    }
+  };
+
+  dom.btnChatToggle.addEventListener('click', () => toggleChatPanel());
+  dom.btnChatClose.addEventListener('click',  () => toggleChatPanel(false));
+
+  dom.btnChatSettings.addEventListener('click', () => {
+    const show = dom.chatSettings.classList.contains('hidden');
+    dom.chatSettings.classList.toggle('hidden', !show);
+    dom.btnChatSettings.setAttribute('aria-expanded', String(show));
+  });
+
+  dom.btnLfSave.addEventListener('click', () => {
+    const url    = (dom.lfUrl.value.trim() || 'http://localhost:7860').replace(/\/+$/, '');
+    const flowId = dom.lfFlowId.value.trim();
+    const apiKey = dom.lfApiKey.value.trim();
+
+    langflowCfg = { url, flowId, apiKey };
+    try {
+      localStorage.setItem(LANGFLOW_CFG_KEY, JSON.stringify(langflowCfg));
+    } catch { /* ignore */ }
+
+    dom.chatSettings.classList.add('hidden');
+    dom.btnChatSettings.setAttribute('aria-expanded', 'false');
+    showToast('Pengaturan Langflow disimpan.', 'success');
+    dom.chatInput.focus();
+  });
+
+  /** Append a message bubble to the chat log using textContent (XSS-safe). */
+  const appendChatMessage = (text, role = 'bot') => {
+    const el = document.createElement('div');
+    const roleClass = role === 'user'
+      ? 'chat-msg-user'
+      : role === 'error'
+        ? 'chat-msg-error'
+        : 'chat-msg-bot';
+    el.className = `chat-msg ${roleClass}`;
+    el.textContent = text;
+    dom.chatMessages.appendChild(el);
+    dom.chatMessages.scrollTop = dom.chatMessages.scrollHeight;
+    return el;
+  };
+
+  /** Format state.tasks into a compact, readable context block for Langflow. */
+  const buildTasksContext = () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const ordered = [...state.tasks].sort((a, b) => b.order - a.order);
+
+    if (ordered.length === 0) {
+      return `Tanggal hari ini: ${today}\nDaftar Task: (kosong, belum ada task)`;
+    }
+
+    const doneCount = ordered.filter(t => t.done).length;
+    const lines = ordered.map((t, i) => {
+      const status = t.done ? 'SELESAI' : 'BELUM';
+      const due    = t.due ? `, due: ${t.due}` : '';
+      const prio   = t.priority && t.priority !== 'none' ? `, priority: ${t.priority}` : '';
+      return `${i + 1}. [${status}] ${t.text}${due}${prio}`;
+    });
+
+    return [
+      `Tanggal hari ini: ${today}`,
+      `Ringkasan: ${ordered.length} total (${ordered.length - doneCount} aktif, ${doneCount} selesai)`,
+      'Daftar Task:',
+      ...lines,
+    ].join('\n');
+  };
+
+  /** Extract reply string from Langflow /api/v1/run/{flow_id} response. */
+  const extractLangflowReply = (data) => {
+    const out = data?.outputs?.[0]?.outputs?.[0];
+    return (
+      out?.results?.message?.text ??
+      out?.results?.message?.data?.text ??
+      out?.artifacts?.message ??
+      out?.outputs?.message?.message ??
+      out?.messages?.[0]?.message ??
+      null
+    );
+  };
+
+  const askLangflow = async (question) => {
+    if (!langflowCfg.flowId) {
+      throw new Error('Flow ID belum diisi. Buka ikon pengaturan (⚙) untuk mengisi Flow ID Langflow.');
+    }
+
+    const endpoint = `${langflowCfg.url}/api/v1/run/${encodeURIComponent(langflowCfg.flowId)}`;
+    const headers = { 'Content-Type': 'application/json' };
+    if (langflowCfg.apiKey) headers['x-api-key'] = langflowCfg.apiKey;
+
+    const payload = {
+      input_value: `${buildTasksContext()}\n\nPertanyaan User:\n${question}`,
+      output_type: 'chat',
+      input_type:  'chat',
+    };
+
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+    });
+
+    if (!res.ok) {
+      throw new Error(`Langflow merespons status ${res.status}. Pastikan server & Flow ID benar.`);
+    }
+
+    const data = await res.json();
+    const reply = extractLangflowReply(data);
+    if (!reply) {
+      throw new Error('Respons Langflow tidak berisi teks pesan. Pastikan komponen akhir adalah Chat Output.');
+    }
+    return reply;
+  };
+
+  dom.chatForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const question = dom.chatInput.value.trim();
+    if (!question) return;
+
+    dom.chatInput.value = '';
+    appendChatMessage(question, 'user');
+
+    const thinkingEl = appendChatMessage('Mengetik…', 'bot');
+    dom.btnChatSend.disabled = true;
+    dom.chatInput.disabled   = true;
+
+    try {
+      const reply = await askLangflow(question);
+      thinkingEl.textContent = reply;
+    } catch (err) {
+      thinkingEl.className = 'chat-msg chat-msg-error';
+      thinkingEl.textContent = err instanceof TypeError
+        ? `Gagal terhubung ke ${langflowCfg.url}. Pastikan Langflow berjalan dan CORS diizinkan.`
+        : err.message;
+    } finally {
+      dom.btnChatSend.disabled = false;
+      dom.chatInput.disabled   = false;
+      dom.chatInput.focus();
+      dom.chatMessages.scrollTop = dom.chatMessages.scrollHeight;
+    }
+  });
+
+  /* ═══════════════════════════════════════════════════════════════
+     23. INIT
   ═══════════════════════════════════════════════════════════════ */
 
   initTheme();
   load();
   render();
+  loadFromAstra();
 
 })();
